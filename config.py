@@ -1,0 +1,42 @@
+"""Różnice między Windows a Linuksem: ścieżki, przeglądarka, narzędzia."""
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def data_dir(platform: str = sys.platform, env=os.environ) -> Path:
+    if platform == "win32":
+        return Path(env["LOCALAPPDATA"]) / "yt-audio"
+    return ROOT / "data"
+
+
+def _windows_music() -> str:
+    # z rejestru, bo folder Muzyka bywa przeniesiony (OneDrive, inny dysk)
+    import winreg
+    path = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+        return os.path.expandvars(winreg.QueryValueEx(key, "My Music")[0])
+
+
+def music_dir(platform: str = sys.platform, windows_music=_windows_music) -> Path:
+    if platform == "win32":
+        return Path(windows_music())
+    return Path.home() / "Muzyka"
+
+
+def browser(platform: str = sys.platform, env=os.environ) -> str | None:
+    """Skąd brać cookies; na Windows działa tylko Firefox. Puste = bez cookies."""
+    default = "firefox" if platform == "win32" else ""
+    return env.get("YT_AUDIO_BROWSER", default) or None
+
+
+def tool_options(tools: Path = ROOT / "tools") -> dict:
+    """deno i ffmpeg z instalatora, a bez nich te z systemu."""
+    deno = tools / "deno.exe"
+    options = {"js_runtimes": {"deno": {"path": str(deno)}} if deno.exists()
+               else {"deno": {}, "node": {}}}
+    if (tools / "ffmpeg.exe").exists():
+        options["ffmpeg_location"] = str(tools)
+    return options

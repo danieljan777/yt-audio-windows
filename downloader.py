@@ -1,5 +1,4 @@
 """Pobieranie najlepszej ścieżki audio z YouTube bez ponownego kodowania."""
-import os
 import re
 import sys
 from pathlib import Path
@@ -7,8 +6,10 @@ from pathlib import Path
 from yt_dlp import YoutubeDL
 from yt_dlp.postprocessor import PostProcessor
 
-LIBRARY = Path.home() / "Muzyka"
-ARCHIVE = Path(__file__).resolve().parent / "data" / "archive.txt"
+import config
+
+LIBRARY = config.music_dir()
+ARCHIVE = config.data_dir() / "archive.txt"
 
 FORMAT = (
     "bestaudio[acodec=opus][format_id!*=drc]"
@@ -16,7 +17,8 @@ FORMAT = (
     "/bestaudio[format_id!*=drc]"
     "/bestaudio"
 )
-TEMPLATE = "%(artist,uploader)s/%(album,playlist_title|Singles)s/%(title)s.%(ext)s"
+# limity długości: Windows nie lubi ścieżek ponad 260 znaków
+TEMPLATE = "%(artist,uploader).50s/%(album,playlist_title|Singles).50s/%(title).90s.%(ext)s"
 
 # dopiski typu "(Official Video)" czy "[4K]"; "(Extended Mix)" i podobne zostają
 NOISE = re.compile(r"\s*[(\[][^()\[\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|4k)\b[^()\[\]]*[)\]]",
@@ -50,7 +52,7 @@ def build_options(library: Path, archive: Path, progress=None) -> dict:
         progress(percent, d.get("info_dict", {}).get("title"))
 
     # np. YT_AUDIO_BROWSER=chrome: pobieraj jako zalogowany użytkownik tej przeglądarki
-    browser = os.environ.get("YT_AUDIO_BROWSER")
+    browser = config.browser()
 
     return {
         **({"cookiesfrombrowser": (browser,)} if browser else {}),
@@ -60,7 +62,7 @@ def build_options(library: Path, archive: Path, progress=None) -> dict:
         "outtmpl": str(library / TEMPLATE),
         "download_archive": str(archive),
         "noplaylist": True,  # link do filmu z &list=... pobiera tylko ten film
-        "js_runtimes": {"node": {}},
+        **config.tool_options(),
         "writethumbnail": True,
         # okładka: środkowy kwadrat z miniatury 16:9
         "postprocessor_args": {"thumbnailsconvertor+ffmpeg_o": ["-vf", "crop='min(iw,ih)':'min(iw,ih)'"]},
@@ -118,7 +120,7 @@ def own_playlists(info: dict) -> list[dict]:
 
 
 def list_my_playlists() -> list[dict]:
-    if not os.environ.get("YT_AUDIO_BROWSER"):
+    if not config.browser():
         raise ValueError("lista playlist wymaga cookies: ustaw YT_AUDIO_BROWSER")
     return own_playlists(flat_info("https://www.youtube.com/feed/playlists"))
 

@@ -1,9 +1,0 @@
-[Unit]
-Description=Aktualizacja yt-dlp dla yt-audio
-
-[Service]
-Type=oneshot
-ExecStart=%h/Projekty/yt-audio/systemd/update-ytdlp.sh
-# np. brak sieci tuż po starcie komputera
-Restart=on-failure
-RestartSec=15min

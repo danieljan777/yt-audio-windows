@@ -42,11 +42,11 @@ def test_uses_drc_only_when_nothing_else():
 
 
 def test_path_uses_artist_and_album():
-    assert path_for(artist="A", uploader="U", album="Al", title="T") == "/m/A/Al/T.opus"
+    assert Path(path_for(artist="A", uploader="U", album="Al", title="T")) == Path("/m/A/Al/T.opus")
 
 
 def test_path_falls_back_to_uploader_and_singles():
-    assert path_for(uploader="U", title="T") == "/m/U/Singles/T.opus"
+    assert Path(path_for(uploader="U", title="T")) == Path("/m/U/Singles/T.opus")
 
 
 def test_no_transcoding():
@@ -64,7 +64,7 @@ def test_progress_hook_reports_percent_and_title():
 
 
 def test_browser_cookies_only_when_requested(monkeypatch):
-    monkeypatch.delenv("YT_AUDIO_BROWSER", raising=False)
+    monkeypatch.setenv("YT_AUDIO_BROWSER", "")
     assert "cookiesfrombrowser" not in build_options(Path("/m"), Path("/d/a.txt"))
     monkeypatch.setenv("YT_AUDIO_BROWSER", "chrome")
     assert build_options(Path("/m"), Path("/d/a.txt"))["cookiesfrombrowser"] == ("chrome",)
@@ -75,7 +75,7 @@ def processed(**info):
     with make_ydl(Path("/m"), Path("/d/a.txt")) as ydl:
         ydl.params["simulate"] = True
         result, _ = ydl.pre_process({"id": "i", "ext": "opus", "uploader": "Kanał", **info})
-        return result.get("artist"), result["title"], ydl.prepare_filename(result)
+        return result.get("artist"), result["title"], Path(ydl.prepare_filename(result))
 
 
 @pytest.mark.parametrize("title, artist, track", [
@@ -86,11 +86,11 @@ def processed(**info):
     ("A - B - Live", "A", "B - Live"),
 ])
 def test_artist_and_title_from_video_name(title, artist, track):
-    assert processed(title=title) == (artist, track, f"/m/{artist}/Singles/{track}.opus")
+    assert processed(title=title) == (artist, track, Path(f"/m/{artist}/Singles/{track}.opus"))
 
 
 def test_title_without_dash_is_untouched():
-    assert processed(title="Jay-Z mix") == (None, "Jay-Z mix", "/m/Kanał/Singles/Jay-Z mix.opus")
+    assert processed(title="Jay-Z mix") == (None, "Jay-Z mix", Path("/m/Kanał/Singles/Jay-Z mix.opus"))
 
 
 def test_artist_from_youtube_wins():
@@ -106,7 +106,7 @@ def test_album_tag_matches_folder(info, album):
     with make_ydl(Path("/m"), Path("/d/a.txt")) as ydl:
         result, _ = ydl.pre_process({"id": "i", "ext": "opus", "uploader": "U", "title": "T", **info})
         assert result["album"] == album
-        assert ydl.prepare_filename(result) == f"/m/U/{album}/T.opus"
+        assert Path(ydl.prepare_filename(result)) == Path(f"/m/U/{album}/T.opus")
 
 
 def test_description_is_not_written_to_tags(tmp_path):
@@ -120,7 +120,7 @@ def test_description_is_not_written_to_tags(tmp_path):
         info["filepath"] = str(song)
         FFmpegMetadataPP(ydl).run(info)
     tags = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream_tags", str(song)],
-                          check=True, capture_output=True, text=True).stdout
+                          check=True, capture_output=True, encoding="utf-8").stdout
     assert "linki i reklamy" not in tags
     assert "TAG:title=B" in tags
     assert "https://youtu.be/i" in tags  # skąd pochodzi plik
@@ -138,14 +138,14 @@ def test_cover_is_cropped_to_square(tmp_path):
                          {str(thumb): str(thumb)})
     size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
                            "stream=width,height", "-of", "csv=p=0", str(song)],
-                          check=True, capture_output=True, text=True).stdout.strip()
+                          check=True, capture_output=True, encoding="utf-8").stdout.strip()
     assert size == "180,180"
 
 
 def test_playlist_name_becomes_album():
     with make_ydl(Path("/m"), Path("/d/a.txt"), album="Lato") as ydl:
         result, _ = ydl.pre_process({"id": "i", "ext": "opus", "uploader": "U", "title": "T"})
-        assert ydl.prepare_filename(result) == "/m/U/Lato/T.opus"
+        assert Path(ydl.prepare_filename(result)) == Path("/m/U/Lato/T.opus")
         assert ydl.params["sleep_interval"] > 0  # przerwy, żeby uniknąć błędu 429
 
 
@@ -177,6 +177,12 @@ def test_my_playlists_skip_automatic_mixes():
 
 
 def test_my_playlists_need_browser_cookies(monkeypatch):
-    monkeypatch.delenv("YT_AUDIO_BROWSER", raising=False)
+    monkeypatch.setenv("YT_AUDIO_BROWSER", "")
     with pytest.raises(ValueError):
         list_my_playlists()
+
+
+def test_long_names_fit_windows_path_limit():
+    name = path_for(artist="A" * 200, album="B" * 200, title="C" * 200)
+    assert len(name) < 250
+    assert name.endswith(".opus")

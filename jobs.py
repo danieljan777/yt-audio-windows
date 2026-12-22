@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-DB = Path(__file__).resolve().parent / "data" / "jobs.db"
+import config
+
+DB = config.data_dir() / "jobs.db"
 HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 
 

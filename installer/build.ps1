@@ -68,7 +68,7 @@ Copy-Item "$root\static" $app -Recurse
 $python = "$app\python\python.exe"
 & $python -B -c "import sys, tray; tray.draw_icon().save(sys.argv[1], sizes=[(16,16),(32,32),(48,48),(64,64)])" "$app\yt-audio.ico"
 Check 'ikona'
-& $python -B -c "import app, tray, pip, config; print(config.tool_options())"
+& $python -B -c "import app, tray, pip, config, webview, clr; print(config.tool_options())"
 Check 'import aplikacji'
 $output = & "$app\tools\ffmpeg.exe" -hide_banner -version
 Check 'ffmpeg'

@@ -1,5 +1,5 @@
 ﻿; kompiluje installer\build.ps1 (Inno Setup 6)
-#define AppVersion "1.3.0"
+#define AppVersion "1.4.0"
 #define AppDate "2026-12-22"
 
 [Setup]

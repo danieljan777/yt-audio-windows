@@ -1,4 +1,5 @@
-"""Uruchamia aplikację bez okna konsoli, z ikoną w zasobniku. Opcja --hidden nie otwiera strony."""
+"""Uruchamia aplikację bez okna konsoli: własne okno i ikona w zasobniku. --hidden nie pokazuje okna."""
+import base64
 import http.client
 import os
 import socket
@@ -116,14 +117,81 @@ def draw_icon():
     return image
 
 
-def run_icon(open_page) -> None:
+def show_running(port: int, password_file: Path) -> bool:
+    """Prosi działającą kopię o pokazanie okna; False, gdy ta kopia go nie ma."""
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/show", method="POST")
+    if password_file.exists() and (password := password_file.read_text().strip()):
+        request.add_header("Authorization", "Basic " + base64.b64encode(f"yt:{password}".encode()).decode())
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5):
+            return True
+    except (OSError, http.client.HTTPException):
+        return False
+
+
+def webview2_installed() -> bool:
+    """Silnik okna (WebView2); bez niego zostaje przeglądarka."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+    client = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    for hive, path in ((winreg.HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\" + client),
+                       (winreg.HKEY_CURRENT_USER, "Software\\" + client)):
+        try:
+            with winreg.OpenKey(hive, path) as key:
+                if winreg.QueryValueEx(key, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def make_icon(show, quit):
     import pystray
-    pystray.Icon("yt-audio", draw_icon(), "yt-audio", pystray.Menu(
-        pystray.MenuItem("Otwórz yt-audio", lambda: open_page(), default=True),
+    return pystray.Icon("yt-audio", draw_icon(), "yt-audio", pystray.Menu(
+        pystray.MenuItem("Otwórz yt-audio", lambda: show(), default=True),
         pystray.MenuItem("Pokaż folder z muzyką", lambda: open_folder(config.library())),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Zakończ", lambda icon: icon.stop()),
-    )).run()
+        pystray.MenuItem("Zakończ", lambda: quit()),
+    ))
+
+
+def run_icon(open_page) -> None:
+    """Sama ikona, gdy aplikacja działa w przeglądarce."""
+    icon = make_icon(open_page, lambda: icon.stop())
+    icon.run()
+
+
+def run_window(app, url: str, hidden: bool, data: Path) -> None:
+    """Okno aplikacji. Przycisk zamknięcia tylko je chowa; kończy się z menu ikony."""
+    import webview
+    window = webview.create_window("yt-audio", url, width=1180, height=800, min_size=(380, 600),
+                                   hidden=hidden, background_color="#22172f")
+    quitting = threading.Event()
+
+    def show() -> None:
+        window.restore()
+        window.show()
+
+    def quit() -> None:
+        quitting.set()
+        window.destroy()
+
+    def on_closing() -> bool:
+        if quitting.is_set():
+            return True
+        threading.Thread(target=window.hide).start()  # poza obsługą zdarzenia, żeby jej nie zablokować
+        return False
+
+    window.events.closing += on_closing
+    app.state.show = show
+    icon = make_icon(show, quit)
+    icon.run_detached()  # główny wątek należy do okna
+    try:
+        webview.start(gui="edgechromium", private_mode=False, storage_path=str(data / "webview"))
+    finally:
+        app.state.show = None
+        icon.stop()
 
 
 def main() -> None:
@@ -133,7 +201,8 @@ def main() -> None:
     sock = claim_port(PORT)
     if sock is None:
         if is_running(PORT, wait=150):  # pierwsza kopia może właśnie aktualizować yt-dlp
-            open_page()
+            if not show_running(PORT, config.data_dir() / "password"):
+                open_page()
         else:
             show_error(f"Port {PORT} zajmuje inny program. Zamknij go i spróbuj ponownie.")
         return
@@ -145,9 +214,19 @@ def main() -> None:
         from app import app  # dopiero po aktualizacji, bo ładuje yt-dlp
         server = Background(app, sock)
         server.start()
-        if "--hidden" not in sys.argv:
-            open_page()
-        run_icon(open_page)
+        hidden = "--hidden" in sys.argv
+        url = f"http://127.0.0.1:{PORT}/"
+        window = webview2_installed()
+        if window:
+            try:
+                run_window(app, url, hidden, config.data_dir())
+            except Exception:  # okno nie wstało: aplikacja i tak ma działać
+                traceback.print_exc()
+                window, hidden = False, False
+        if not window:
+            if not hidden:
+                open_page()
+            run_icon(open_page)
         server.stop(timeout=5)
     except Exception:
         traceback.print_exc()

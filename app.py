@@ -88,6 +88,7 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
                   dependencies=[Depends(password_check(password_file))],
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.queue = queue
+    app.state.show = None  # ustawia okno aplikacji (tray.py)
     # chroni przed DNS rebinding: obca strona nie dostanie się do API przez swoją domenę
     hosts = ["127.0.0.1", "localhost"]
     if lan_host := os.environ.get("YT_AUDIO_LAN_HOST"):  # adres tego komputera w sieci domowej
@@ -105,6 +106,12 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
             raise HTTPException(422, str(exc))
         ids = [job.id for job in jobs]
         return {"job_id": ids[0], "job_ids": ids}
+
+    @app.post("/show", status_code=204)
+    def show_window():
+        if app.state.show is None:
+            raise HTTPException(404, "aplikacja nie ma własnego okna")
+        app.state.show()
 
     @app.get("/")
     def index():

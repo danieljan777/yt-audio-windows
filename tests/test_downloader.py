@@ -160,7 +160,7 @@ def test_playlist_entries_skip_unavailable():
         {"url": "https://www.youtube.com/watch?v=b", "title": "[Private video]"},
         {"url": "https://www.youtube.com/watch?v=c", "title": "[Deleted video]"}]}
     assert playlist_summary(info) == {
-        "title": "Lato", "entries": [{"url": "https://www.youtube.com/watch?v=a", "title": "A"}]}
+        "title": "Lato", "entries": [{"url": "https://www.youtube.com/watch?v=a", "title": "A", "thumb": None}]}
 
 
 def test_single_video_is_not_a_playlist():
@@ -186,3 +186,13 @@ def test_long_names_fit_windows_path_limit():
     name = path_for(artist="A" * 200, album="B" * 200, title="C" * 200)
     assert len(name) < 250
     assert name.endswith(".opus")
+
+
+@pytest.mark.parametrize("video_id, thumb", [
+    ("dQw4w9WgXcQ", "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"),
+    ("../../etc", None),
+    (None, None),
+])
+def test_playlist_entries_have_thumbnail(video_id, thumb):
+    info = {"_type": "playlist", "entries": [{"id": video_id, "url": "u", "title": "t"}]}
+    assert playlist_summary(info)["entries"][0]["thumb"] == thumb

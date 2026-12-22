@@ -119,7 +119,7 @@ def test_download_uses_chosen_library(tmp_path, monkeypatch):
 
 def test_version_api(client):
     from yt_dlp.version import __version__
-    assert client.get("/version").json() == {"yt_dlp": __version__}
+    assert client.get("/version").json() == {"app": config.VERSION, "date": config.RELEASED, "yt_dlp": __version__}
 
 
 def test_update_can_be_requested_from_page(tmp_path):

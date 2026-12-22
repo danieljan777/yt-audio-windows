@@ -2,221 +2,120 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22172f">
 <title>yt-audio</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
-  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; }
-  button { font: inherit; padding: .4rem 1.2rem; }
-  ul { list-style: none; padding: 0; }
-  li { border-top: 1px solid #8884; padding: .6rem 0; overflow-wrap: anywhere; }
-  progress { width: 100%; }
-  .error, #message { color: #d33; }
-  small { opacity: .7; }
-  input[type=url], input[type=text] { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; }
-  #tracks label { display: block; padding: .2rem 0; }
-  details { margin: 1rem 0; }
-  h2 { font-size: 1.1rem; margin-top: 2rem; }
-</style>
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<h1>yt-audio</h1>
-<p id="login" role="status"></p>
-<details>
-  <summary>Ustawienia</summary>
-  <form id="settings-form">
-    <label for="library">Folder na muzykę (puste = domyślny)</label>
-    <input type="text" id="library" spellcheck="false">
-    <button>Zapisz</button> <span id="settings-message" role="status"></span>
+<nav class="side" aria-label="Widoki">
+  <p class="brand"><span class="mark" aria-hidden="true"></span>yt-audio</p>
+  <a href="#kolekcja">Kolekcja</a>
+  <a href="#pobieranie">Pobieranie <span id="badge" class="badge" hidden></span></a>
+  <a href="#playlisty">Playlisty</a>
+  <a href="#ustawienia">Ustawienia</a>
+</nav>
+
+<main>
+  <form id="form" class="add">
+    <textarea id="urls" rows="1" placeholder="Wklej link z YouTube" aria-label="Linki z YouTube, po jednym w linii" required></textarea>
+    <button class="primary">Pobierz</button>
   </form>
-  <p><button id="check-login" type="button">Sprawdź logowanie ponownie</button></p>
-  <p>yt-dlp: <span id="version">…</span> (aktualizuje się raz w tygodniu)
-    <button id="update" type="button">Aktualizuj przy następnym uruchomieniu</button>
-    <span id="update-message" role="status"></span></p>
-</details>
-<form id="form">
-  <textarea id="urls" rows="4" placeholder="Linki do YouTube, po jednym w linii" required></textarea>
-  <button>Pobierz</button> <span id="message" role="alert"></span>
-</form>
-<h2>Z playlisty</h2>
-<p>
-  <button id="my-playlists" type="button">Moje playlisty</button>
-  <select id="mine" hidden aria-label="Twoje playlisty"></select>
-</p>
-<form id="playlist-form">
-  <input type="url" id="playlist-url" placeholder="Link do playlisty" required>
-  <button>Pokaż utwory</button> <span id="playlist-message" role="alert"></span>
-</form>
-<div id="playlist" hidden>
-  <h2 id="playlist-title"></h2>
-  <label><input type="checkbox" id="all"> zaznacz wszystkie</label>
-  <div id="tracks"></div>
-  <button id="download-selected" type="button">Pobierz zaznaczone</button>
+  <p id="message" class="note" role="alert"></p>
+  <p id="login" class="error" role="status" hidden></p>
+
+  <section id="kolekcja">
+    <header>
+      <div><h1>Twoja płytoteka</h1><p id="stats" class="muted"></p></div>
+      <input type="search" id="search" placeholder="Szukaj utworu, albumu, wykonawcy" aria-label="Szukaj w kolekcji">
+    </header>
+    <p id="empty" class="empty" hidden></p>
+    <ul id="albums" class="grid"></ul>
+  </section>
+
+  <section id="pobieranie" hidden>
+    <header><div><h1>Pobieranie</h1><p class="muted">Ostatnie zadania, od najnowszych.</p></div></header>
+    <p id="no-jobs" class="empty">Nic jeszcze nie pobierasz. Wklej link w polu powyżej.</p>
+    <ul id="jobs" class="rows"></ul>
+  </section>
+
+  <section id="playlisty" hidden>
+    <header><div><h1>Playlisty</h1><p class="muted">Wybierz utwory, które mają trafić na półkę.</p></div></header>
+    <div class="bar">
+      <button id="my-playlists" type="button">Moje playlisty</button>
+      <select id="mine" hidden aria-label="Twoje playlisty"></select>
+    </div>
+    <form id="playlist-form" class="bar">
+      <input type="url" id="playlist-url" placeholder="Albo wklej link do playlisty" aria-label="Link do playlisty" required>
+      <button>Pokaż utwory</button>
+    </form>
+    <p id="playlist-message" class="note" role="alert"></p>
+    <div id="playlist" hidden>
+      <div class="selection">
+        <h2 id="playlist-title"></h2>
+        <label><input type="checkbox" id="all"> zaznacz wszystkie</label>
+        <button id="download-selected" class="primary" type="button">Pobierz zaznaczone</button>
+      </div>
+      <div id="tracks" class="rows"></div>
+    </div>
+  </section>
+
+  <section id="ustawienia" hidden>
+    <header><div><h1>Ustawienia</h1><p id="app-version" class="muted"></p></div></header>
+    <form id="settings-form" class="block">
+      <label for="library">Folder na muzykę (puste pole przywraca domyślny)</label>
+      <div class="bar"><input type="text" id="library" spellcheck="false"><button class="primary">Zapisz</button></div>
+      <p id="settings-message" class="note" role="status"></p>
+    </form>
+    <div class="block">
+      <h2>Konto YouTube</h2>
+      <p id="account" class="muted"></p>
+      <button id="check-login" type="button">Sprawdź logowanie ponownie</button>
+    </div>
+    <div class="block">
+      <h2>yt-dlp</h2>
+      <p class="muted">Wersja <span id="version">…</span>, aktualizuje się raz w tygodniu.</p>
+      <button id="update" type="button">Aktualizuj przy następnym uruchomieniu</button>
+      <p id="update-message" class="note" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<a id="dock" class="dock" href="#pobieranie" hidden>
+  <span class="spin" aria-hidden="true"></span>
+  <span class="dock-text"><span id="dock-title"></span><span id="dock-status" class="muted"></span></span>
+  <progress id="dock-bar" max="100" aria-label="Postęp pobierania"></progress>
+</a>
+
+<div id="player" class="player" hidden>
+  <div id="now-art" class="now-art"></div>
+  <div class="now-text"><span id="now-title"></span><span id="now-artist" class="muted"></span></div>
+  <div class="controls">
+    <button id="shuffle" type="button" aria-label="Losowa kolejność" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7h3l12 10h3M3 17h3l3-2.5M14.5 9.5 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button id="prev" type="button" aria-label="Poprzedni"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+    <button id="play" type="button" class="primary" aria-label="Odtwórz"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5l11 7-11 7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <button id="next" type="button" aria-label="Następny"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l10 7-10 7z"/></svg></button>
+  </div>
+  <div class="timeline">
+    <span id="elapsed">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Pozycja w utworze">
+    <span id="length">0:00</span>
+  </div>
+  <input type="range" id="volume" min="0" max="1" step="0.05" value="1" aria-label="Głośność">
+  <audio id="audio" preload="metadata"></audio>
 </div>
-<h2>Zadania</h2>
-<ul id="jobs"></ul>
-<script>
-const LABELS = {queued: "w kolejce", running: "pobieranie", done: "gotowe", error: "błąd"};
-const $ = id => document.getElementById(id);
 
-function element(tag, text, className) {
-  const el = document.createElement(tag);
-  el.textContent = text;  // tytuły z YouTube nigdy jako HTML
-  if (className) el.className = className;
-  return el;
-}
+<dialog id="album" aria-labelledby="album-title">
+  <div id="album-art" class="art-box"></div>
+  <div class="album-info">
+    <h2 id="album-title"></h2>
+    <p id="album-artist" class="muted"></p>
+    <ol id="album-tracks"></ol>
+    <form method="dialog"><button>Zamknij</button></form>
+  </div>
+</dialog>
 
-function render(jobs) {
-  $("jobs").replaceChildren(...jobs.map(job => {
-    const li = document.createElement("li");
-    let status = LABELS[job.status];
-    if (job.status === "running" && job.progress === 100) status = "przetwarzanie";
-    else if (job.status === "running" && job.progress !== null) status += " " + Math.round(job.progress) + "%";
-    li.append(element("div", job.title || job.url), element("small", status));
-    if (job.status === "running") {
-      const bar = document.createElement("progress");
-      bar.max = 100;
-      if (job.progress !== null) bar.value = job.progress;
-      li.append(bar);
-    }
-    if (job.error) li.append(element("div", job.error, "error"));
-    return li;
-  }));
-}
-
-$("form").addEventListener("submit", async event => {
-  event.preventDefault();
-  $("message").textContent = "";
-  const urls = $("urls").value.split("\n").map(line => line.trim()).filter(Boolean);
-  try {
-    const res = await fetch("/jobs", {method: "POST",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify({urls})});
-    if (res.ok) $("urls").value = "";
-    else $("message").textContent = (await res.json()).detail;
-  } catch {
-    $("message").textContent = "brak połączenia z serwerem";
-  }
-});
-
-let album = null;
-const boxes = () => [...$("tracks").querySelectorAll("input")];
-
-$("playlist-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  $("playlist").hidden = true;
-  $("playlist-message").textContent = "wczytuję…";
-  try {
-    const res = await fetch("/playlist?url=" + encodeURIComponent($("playlist-url").value.trim()));
-    const data = await res.json();
-    if (!res.ok) { $("playlist-message").textContent = data.detail; return; }
-    album = data.title;
-    $("playlist-title").textContent = data.title + " (" + data.entries.length + ")";
-    $("tracks").replaceChildren(...data.entries.map(entry => {
-      const label = element("label", " " + entry.title);
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = entry.url;
-      label.prepend(box);
-      return label;
-    }));
-    $("all").checked = false;
-    $("playlist").hidden = false;
-    $("playlist-message").textContent = "";
-  } catch {
-    $("playlist-message").textContent = "brak połączenia z serwerem";
-  }
-});
-
-$("my-playlists").addEventListener("click", async () => {
-  $("playlist-message").textContent = "wczytuję…";
-  try {
-    const res = await fetch("/playlists");
-    const data = await res.json();
-    if (!res.ok) { $("playlist-message").textContent = data.detail; return; }
-    $("mine").replaceChildren(new Option("wybierz playlistę…", ""), ...data.map(p => new Option(p.title, p.url)));
-    $("mine").hidden = false;
-    $("playlist-message").textContent = "";
-  } catch {
-    $("playlist-message").textContent = "brak połączenia z serwerem";
-  }
-});
-
-$("mine").addEventListener("change", () => {
-  if (!$("mine").value) return;
-  $("playlist-url").value = $("mine").value;
-  $("playlist-form").requestSubmit();
-});
-
-$("all").addEventListener("change", () => boxes().forEach(box => box.checked = $("all").checked));
-
-$("download-selected").addEventListener("click", async () => {
-  const urls = boxes().filter(box => box.checked).map(box => box.value);
-  if (!urls.length) { $("playlist-message").textContent = "zaznacz utwory"; return; }
-  try {
-    const res = await fetch("/jobs", {method: "POST",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify({urls, album})});
-    $("playlist-message").textContent = res.ok ? "dodano do kolejki: " + urls.length : (await res.json()).detail;
-    if (res.ok) { boxes().forEach(box => box.checked = false); $("all").checked = false; }
-  } catch {
-    $("playlist-message").textContent = "brak połączenia z serwerem";
-  }
-});
-
-const LOGIN = {
-  ok: b => "Zalogowano na YouTube w przeglądarce " + b + ".",
-  logged_out: b => "Nie jesteś zalogowany na YouTube. Otwórz " + b + ", zaloguj się na youtube.com i sprawdź ponownie.",
-  no_browser: b => "Nie znaleziono przeglądarki " + b + ". Zainstaluj ją i zaloguj się w niej na youtube.com.",
-  off: () => "Logowanie wyłączone: playlisty z konta są niedostępne.",
-};
-
-async function checkLogin() {
-  $("login").textContent = "sprawdzam logowanie…";
-  $("login").className = "";
-  try {
-    const res = await fetch("/login");
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail);
-    const name = data.browser ? data.browser[0].toUpperCase() + data.browser.slice(1) : "";
-    $("login").textContent = LOGIN[data.status](name);
-    if (data.status !== "ok") $("login").className = "error";
-  } catch (error) {
-    $("login").textContent = "Nie udało się sprawdzić logowania: " + error.message;
-    $("login").className = "error";
-  }
-}
-
-async function settings(options) {
-  try {
-    const res = await fetch("/settings", options);
-    const data = await res.json();
-    if (res.ok) $("library").value = data.library;
-    if (options) $("settings-message").textContent = res.ok ? "zapisano" : data.detail;
-  } catch {
-    $("settings-message").textContent = "brak połączenia z serwerem";
-  }
-}
-
-$("check-login").addEventListener("click", checkLogin);
-$("settings-form").addEventListener("submit", event => {
-  event.preventDefault();
-  settings({method: "PUT", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({library: $("library").value})});
-});
-$("update").addEventListener("click", async () => {
-  try {
-    const res = await fetch("/update", {method: "POST"});
-    $("update-message").textContent = res.ok
-      ? "zakończ aplikację z menu ikony i uruchom ponownie" : "błąd " + res.status;
-  } catch {
-    $("update-message").textContent = "brak połączenia z serwerem";
-  }
-});
-fetch("/version").then(res => res.json()).then(data => $("version").textContent = data.yt_dlp);
-checkLogin();
-settings();
-
-new EventSource("/events").onmessage = event => render(JSON.parse(event.data));
-</script>
+<script src="/app.js"></script>
+<script src="/player.js"></script>
 </body>
 </html>

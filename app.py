@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel
@@ -19,8 +19,15 @@ import config
 import downloader
 import updater
 from jobs import DB, JobQueue, check as check_url
+from library import Library
 
-PAGE = Path(__file__).resolve().parent / "static" / "index.html"
+STATIC = Path(__file__).resolve().parent / "static"
+PAGE = STATIC / "index.html"
+# jawne trasy zamiast StaticFiles, żeby pliki strony też wymagały logowania;
+# typ podany wprost, bo Windows bierze go z rejestru i bywa błędny
+ASSETS = {"app.css": ("app.css", "text/css"), "app.js": ("app.js", "text/javascript"),
+          "player.js": ("player.js", "text/javascript"),
+          "font.ttf": ("fonts/BricolageGrotesque.ttf", "font/ttf")}
 PASSWORD_FILE = DB.parent / "password"  # poza gitem; brak pliku = bez logowania
 
 
@@ -58,6 +65,14 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
                login_status=downloader.login_status,
                request_update=updater.request_update) -> FastAPI:
     queue = JobQueue(download, db)
+    shelf = Library(config.library(settings))
+
+    def library() -> Library:
+        nonlocal shelf
+        root = config.library(settings)  # folder można zmienić w ustawieniach
+        if shelf.root != root:
+            shelf = Library(root)
+        return shelf
 
     @asynccontextmanager
     async def lifespan(app):
@@ -90,6 +105,28 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
     @app.get("/")
     def index():
         return FileResponse(PAGE)
+
+    for name, (file, kind) in ASSETS.items():
+        app.get(f"/{name}")(lambda file=file, kind=kind: FileResponse(STATIC / file, media_type=kind))
+
+    @app.get("/library")
+    def albums():
+        return library().albums()
+
+    @app.get("/cover/{album_id}")
+    def cover(album_id: str):
+        picture = library().cover(album_id)
+        if picture is None:
+            raise HTTPException(404, "brak okładki")
+        return Response(picture[0], media_type=picture[1],
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"})
+
+    @app.get("/track/{track_id}")
+    def track(track_id: str):
+        found = library().track(track_id)
+        if found is None:
+            raise HTTPException(404, "nie ma takiego utworu")
+        return FileResponse(found[0], media_type=found[1])  # obsługuje Range, czyli przewijanie
 
     @app.get("/playlist")
     def playlist(url: str):
@@ -131,7 +168,7 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
 
     @app.get("/version")
     def version():
-        return {"yt_dlp": yt_dlp_version}
+        return {"app": config.VERSION, "date": config.RELEASED, "yt_dlp": yt_dlp_version}
 
     @app.post("/update", status_code=204)
     def update():

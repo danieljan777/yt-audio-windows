@@ -91,11 +91,18 @@ def download(urls: list[str], library: Path | None = None, archive: Path = ARCHI
         return ydl.download(urls)
 
 
+def thumbnail(video_id) -> str | None:
+    if re.fullmatch(r"[\w-]{11}", video_id or ""):
+        return f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+    return None
+
+
 def playlist_summary(info: dict) -> dict:
     if info.get("_type") != "playlist":
         raise ValueError("to nie jest link do playlisty")
     return {"title": info.get("title") or "Playlista",
-            "entries": [{"url": e["url"], "title": e.get("title") or e["url"]}
+            "entries": [{"url": e["url"], "title": e.get("title") or e["url"],
+                         "thumb": thumbnail(e.get("id"))}
                         for e in info.get("entries") or []
                         if e.get("title") not in ("[Private video]", "[Deleted video]")]}
 

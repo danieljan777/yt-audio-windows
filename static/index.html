@@ -23,6 +23,10 @@
   </form>
   <p id="message" class="note" role="alert"></p>
   <p id="login" class="error" role="status" hidden></p>
+  <div id="account" class="account" role="status" hidden>
+    <span id="account-text"></span>
+    <button id="connect" type="button" class="primary" hidden></button>
+  </div>
 
   <section id="kolekcja">
     <header>
@@ -69,7 +73,7 @@
     </form>
     <div class="block">
       <h2>Konto YouTube</h2>
-      <p id="account" class="muted"></p>
+      <p id="account-status" class="muted"></p>
       <button id="check-login" type="button">Sprawdź logowanie ponownie</button>
     </div>
     <div class="block">

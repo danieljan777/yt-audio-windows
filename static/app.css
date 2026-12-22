@@ -154,3 +154,7 @@ input[type=range] { accent-color: var(--mustard); background: transparent; borde
 .block .bar input { flex-basis: 240px; }
 #login { margin-bottom: 8px; }
 @media (max-width: 720px) { .side a { font-size: 13px; padding: 10px 6px; } }
+
+.account { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; padding: 14px 18px; background: var(--raised); border-radius: 10px; }
+.account[hidden] { display: none; }
+.account span { flex: 1 1 240px; }

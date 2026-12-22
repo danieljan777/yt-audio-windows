@@ -89,6 +89,7 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.queue = queue
     app.state.show = None  # ustawia okno aplikacji (tray.py)
+    app.state.account = None  # pilnowanie Firefoxa i logowania, włącza tray.py
     # chroni przed DNS rebinding: obca strona nie dostanie się do API przez swoją domenę
     hosts = ["127.0.0.1", "localhost"]
     if lan_host := os.environ.get("YT_AUDIO_LAN_HOST"):  # adres tego komputera w sieci domowej
@@ -112,6 +113,16 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
         if app.state.show is None:
             raise HTTPException(404, "aplikacja nie ma własnego okna")
         app.state.show()
+
+    @app.get("/account")
+    def account():
+        return {"state": app.state.account.state if app.state.account else "off"}
+
+    @app.post("/account", status_code=202)
+    def connect_account():
+        if app.state.account is None:
+            raise HTTPException(404, "ta kopia nie pilnuje logowania")
+        app.state.account.start()
 
     @app.get("/")
     def index():

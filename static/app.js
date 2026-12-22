@@ -274,7 +274,7 @@ const LOGIN = {
 };
 
 async function checkLogin() {
-  $("account").textContent = "Sprawdzam logowanie…";
+  $("account-status").textContent = "Sprawdzam logowanie…";
   let text, ok = false;
   try {
     const data = await api("/login");
@@ -284,10 +284,51 @@ async function checkLogin() {
   } catch (error) {
     text = "Nie udało się sprawdzić logowania. " + error.message;
   }
-  $("account").textContent = $("login").textContent = text;
-  $("login").hidden = ok;  // problem widać w każdym widoku
+  $("account-status").textContent = $("login").textContent = text;
+  $("login").hidden = ok || guided;  // problem widać w każdym widoku
 }
 $("check-login").addEventListener("click", checkLogin);
+
+// Windows: aplikacja sama pilnuje Firefoxa i logowania, strona pokazuje, na czym stoi
+const ACCOUNT = {
+  checking: ["Sprawdzam Firefoxa i logowanie do YouTube…"],
+  installing: ["Instaluję Firefoxa. Jeśli Windows zapyta o zgodę, wybierz „Tak”."],
+  waiting: ["Zaloguj się na YouTube w oknie Firefoxa, a potem zamknij Firefoxa."],
+  logged_out: ["Nie jesteś zalogowany na YouTube.", "Zaloguj w Firefoxie"],
+  missing: ["Do logowania na YouTube potrzebny jest Firefox.", "Zainstaluj i zaloguj"],
+  install_failed: ["Nie udało się zainstalować Firefoxa. Zainstaluj go ze strony, która się otworzyła.", "Spróbuj ponownie"],
+};
+let guided = false, accountState = null;
+
+async function watchAccount() {
+  let state;
+  try {
+    state = (await api("/account")).state;
+  } catch {
+    setTimeout(watchAccount, 5000);
+    return;
+  }
+  if (state === "off") return;
+  guided = true;
+  const [text, action] = ACCOUNT[state] || [""];
+  $("account").hidden = state === "ok";
+  $("account-text").textContent = text;
+  $("connect").hidden = !action;
+  $("connect").textContent = action || "";
+  if (state !== accountState && state === "ok") checkLogin();  // odśwież stan w Ustawieniach
+  if (state !== accountState) $("login").hidden = true;
+  accountState = state;
+  setTimeout(watchAccount, state === "ok" ? 30000 : 2000);
+}
+
+$("connect").addEventListener("click", async () => {
+  $("connect").hidden = true;
+  try {
+    await fetch("/account", {method: "POST"});
+  } catch {
+    $("message").textContent = OFFLINE;
+  }
+});
 
 $("settings-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -318,6 +359,7 @@ api("/version").then(data => {
   $("app-version").textContent = "yt-audio " + data.app + " z " + data.date.split("-").reverse().join(".");
 }).catch(() => {});
 checkLogin();
+watchAccount();
 
 show();
 // po wczytaniu wszystkich skryptów, bo lista korzysta z odtwarzacza

@@ -215,6 +215,10 @@ def main() -> None:
         server = Background(app, sock)
         server.start()
         hidden = "--hidden" in sys.argv
+        if sys.platform == "win32" and config.browser() == "firefox":
+            from account import Account
+            app.state.account = Account()
+            app.state.account.start(act=not hidden)  # po starcie z Windows nic nie wyskakuje
         url = f"http://127.0.0.1:{PORT}/"
         window = webview2_installed()
         if window:

@@ -4,11 +4,11 @@ import sys
 from pathlib import Path
 
 from yt_dlp import YoutubeDL
+from yt_dlp.cookies import extract_cookies_from_browser
 from yt_dlp.postprocessor import PostProcessor
 
 import config
 
-LIBRARY = config.music_dir()
 ARCHIVE = config.data_dir() / "archive.txt"
 
 FORMAT = (
@@ -84,10 +84,10 @@ def make_ydl(library: Path, archive: Path, progress=None, album=None) -> Youtube
     return ydl
 
 
-def download(urls: list[str], library: Path = LIBRARY, archive: Path = ARCHIVE,
+def download(urls: list[str], library: Path | None = None, archive: Path = ARCHIVE,
              progress=None, album=None) -> int:
     archive.parent.mkdir(parents=True, exist_ok=True)
-    with make_ydl(library, archive, progress, album) as ydl:
+    with make_ydl(library or config.library(), archive, progress, album) as ydl:
         return ydl.download(urls)
 
 
@@ -102,7 +102,7 @@ def playlist_summary(info: dict) -> dict:
 
 def flat_info(url: str) -> dict:
     """Same tytuły i linki, bez pobierania."""
-    options = build_options(LIBRARY, ARCHIVE)
+    options = build_options(config.library(), ARCHIVE)
     keep = ("cookiesfrombrowser", "js_runtimes", "color")
     with YoutubeDL({k: options[k] for k in keep if k in options}
                    | {"extract_flat": "in_playlist", "playlistend": 1000, "quiet": True}) as ydl:
@@ -123,6 +123,19 @@ def list_my_playlists() -> list[dict]:
     if not config.browser():
         raise ValueError("lista playlist wymaga cookies: ustaw YT_AUDIO_BROWSER")
     return own_playlists(flat_info("https://www.youtube.com/feed/playlists"))
+
+
+def login_status(load=extract_cookies_from_browser) -> dict:
+    """Czy w przeglądarce jest zalogowane konto YouTube. Tylko lokalnie, bez łączenia z siecią."""
+    browser = config.browser()
+    if not browser:
+        return {"browser": None, "status": "off"}
+    try:
+        names = {c.name for c in load(browser) if c.domain.endswith("youtube.com")}
+    except FileNotFoundError:
+        return {"browser": browser, "status": "no_browser"}
+    logged_in = "LOGIN_INFO" in names and names & {"SAPISID", "__Secure-3PAPISID"}
+    return {"browser": browser, "status": "ok" if logged_in else "logged_out"}
 
 
 if __name__ == "__main__":

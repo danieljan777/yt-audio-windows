@@ -14,13 +14,24 @@
   progress { width: 100%; }
   .error, #message { color: #d33; }
   small { opacity: .7; }
-  input[type=url] { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; }
+  input[type=url], input[type=text] { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; }
   #tracks label { display: block; padding: .2rem 0; }
+  details { margin: 1rem 0; }
   h2 { font-size: 1.1rem; margin-top: 2rem; }
 </style>
 </head>
 <body>
 <h1>yt-audio</h1>
+<p id="login" role="status"></p>
+<details>
+  <summary>Ustawienia</summary>
+  <form id="settings-form">
+    <label for="library">Folder na muzykę (puste = domyślny)</label>
+    <input type="text" id="library" spellcheck="false">
+    <button>Zapisz</button> <span id="settings-message" role="status"></span>
+  </form>
+  <p><button id="check-login" type="button">Sprawdź logowanie ponownie</button></p>
+</details>
 <form id="form">
   <textarea id="urls" rows="4" placeholder="Linki do YouTube, po jednym w linii" required></textarea>
   <button>Pobierz</button> <span id="message" role="alert"></span>
@@ -148,6 +159,49 @@ $("download-selected").addEventListener("click", async () => {
     $("playlist-message").textContent = "brak połączenia z serwerem";
   }
 });
+
+const LOGIN = {
+  ok: b => "Zalogowano na YouTube w przeglądarce " + b + ".",
+  logged_out: b => "Nie jesteś zalogowany na YouTube. Otwórz " + b + ", zaloguj się na youtube.com i sprawdź ponownie.",
+  no_browser: b => "Nie znaleziono przeglądarki " + b + ". Zainstaluj ją i zaloguj się w niej na youtube.com.",
+  off: () => "Logowanie wyłączone: playlisty z konta są niedostępne.",
+};
+
+async function checkLogin() {
+  $("login").textContent = "sprawdzam logowanie…";
+  $("login").className = "";
+  try {
+    const res = await fetch("/login");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail);
+    const name = data.browser ? data.browser[0].toUpperCase() + data.browser.slice(1) : "";
+    $("login").textContent = LOGIN[data.status](name);
+    if (data.status !== "ok") $("login").className = "error";
+  } catch (error) {
+    $("login").textContent = "Nie udało się sprawdzić logowania: " + error.message;
+    $("login").className = "error";
+  }
+}
+
+async function settings(options) {
+  try {
+    const res = await fetch("/settings", options);
+    const data = await res.json();
+    if (res.ok) $("library").value = data.library;
+    if (options) $("settings-message").textContent = res.ok ? "zapisano" : data.detail;
+  } catch {
+    $("settings-message").textContent = "brak połączenia z serwerem";
+  }
+}
+
+$("check-login").addEventListener("click", checkLogin);
+$("settings-form").addEventListener("submit", event => {
+  event.preventDefault();
+  settings({method: "PUT", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({library: $("library").value})});
+});
+checkLogin();
+settings();
 
 new EventSource("/events").onmessage = event => render(JSON.parse(event.data));
 </script>

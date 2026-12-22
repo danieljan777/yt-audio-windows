@@ -14,6 +14,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel
 
+import config
 import downloader
 from jobs import DB, JobQueue, check as check_url
 
@@ -43,10 +44,16 @@ class NewJob(BaseModel):
     album: str | None = None
 
 
+class Settings(BaseModel):
+    library: str
+
+
 def create_app(download=downloader.download, db: Path = DB, stream_seconds: float = 10,
                password_file: Path = PASSWORD_FILE,
                list_playlist=downloader.list_playlist,
-               list_mine=downloader.list_my_playlists) -> FastAPI:
+               list_mine=downloader.list_my_playlists,
+               settings: Path = config.SETTINGS,
+               login_status=downloader.login_status) -> FastAPI:
     queue = JobQueue(download, db)
 
     @asynccontextmanager
@@ -96,6 +103,25 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
             return list_mine()
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+        except Exception as exc:
+            raise HTTPException(502, str(exc))
+
+    @app.get("/settings")
+    def get_settings():
+        return {"library": str(config.library(settings))}
+
+    @app.put("/settings")
+    def put_settings(new: Settings):
+        try:
+            config.set_library(new.library, settings)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return get_settings()
+
+    @app.get("/login")
+    def login():
+        try:
+            return login_status()
         except Exception as exc:
             raise HTTPException(502, str(exc))
 

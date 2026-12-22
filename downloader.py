@@ -17,12 +17,26 @@ FORMAT = (
     "/bestaudio[format_id!*=drc]"
     "/bestaudio"
 )
-# limity długości: Windows nie lubi ścieżek ponad 260 znaków
-TEMPLATE = "%(artist,uploader).50s/%(album,playlist_title|Singles).50s/%(title).90s.%(ext)s"
+# jeden wspólny folder; file_name ("Wykonawca - Tytuł (remix)") składa FillTags
+TEMPLATE = "%(file_name,title)s.%(ext)s"
+NAME_CHARS = 150  # Windows nie lubi ścieżek ponad 260 znaków
 
 # dopiski typu "(Official Video)" czy "[4K]"; "(Extended Mix)" i podobne zostają
 NOISE = re.compile(r"\s*[(\[][^()\[\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|4k)\b[^()\[\]]*[)\]]",
                    re.IGNORECASE)
+
+
+def file_name(info: dict) -> str:
+    """"Wykonawca - Tytuł"; dopisek o remiksie zostaje częścią tytułu."""
+    title = NOISE.sub("", info.get("title") or "").strip()
+    artist = info.get("artist") or ", ".join(info.get("artists") or [])
+    artist = artist or re.sub(r"\s+- Topic$", "", info.get("uploader") or "")
+    first = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    # tytuł filmu często sam zaczyna się od wykonawcy
+    named = len(first) == 2 and artist and (first[0].casefold() in artist.casefold()
+                                            or artist.casefold() in first[0].casefold())
+    name = title if named or not artist else f"{artist} - {title}"
+    return name[:NAME_CHARS].strip() or info.get("id") or "utwor"
 
 
 class FillTags(PostProcessor):
@@ -33,12 +47,17 @@ class FillTags(PostProcessor):
         self._album = album  # nazwa playlisty wybranej na stronie
 
     def run(self, info):
+        split = False
         if not info.get("artist") and not info.get("artists"):
             parts = re.split(r"\s+[-–—]\s+", NOISE.sub("", info.get("title") or "").strip(), maxsplit=1)
             if len(parts) == 2 and all(parts):
                 info["artist"], info["title"] = parts
+                split = True
         # bez tagu album odtwarzacze pokazują "Unknown Album"
         info["album"] = info.get("album") or self._album or info.get("playlist_title") or "Singles"
+        # po rozdzieleniu "A - B" tytuł to już sam utwór, więc wykonawcę dokładamy wprost
+        info["file_name"] = (f'{info["artist"]} - {info["title"]}'[:NAME_CHARS].strip()
+                             if split else file_name(info))
         info.pop("description", None)  # inaczej cały opis z YouTube ląduje w tagach
         return [], info
 

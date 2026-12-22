@@ -165,3 +165,17 @@ def test_downloaded_track_knows_its_video(tmp_path, add, tags, video):
     add("A/B/x.opus", **tags)
     [album] = Library(tmp_path / "music").albums()
     assert album["tracks"][0]["video"] == video
+
+
+def test_songs_in_one_folder_stay_separate_records(tmp_path, add):
+    add("A - x.opus", artist="A", album="Singles", title="x")
+    add("B - y.opus", artist="B", album="Singles", title="y")
+    add("A - z.opus", artist="A", album="Singles", title="z")
+    albums = Library(tmp_path / "music").albums()
+    assert [(a["artist"], titles(a)) for a in albums] == [("A", ["x", "z"]), ("B", ["y"])]
+
+
+def test_untagged_file_in_music_folder_has_a_record(tmp_path, add):
+    add("A - x.opus")
+    [album] = Library(tmp_path / "music").albums()
+    assert (album["title"], album["artist"], titles(album)) == ("Singles", "Nieznany wykonawca", ["A - x"])

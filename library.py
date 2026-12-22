@@ -89,10 +89,12 @@ class Library:
             seen[path], info = cached, cached[2]
             folder = path.parent.relative_to(self.root)
             title = info["album"] or (folder.name or "Singles")
-            album_id = _id(f"{folder.as_posix()}\0{title}")
+            # wykonawca w kluczu: przy wspólnym folderze "Singles" różnych osób to osobne płyty
+            artist = info["artist"] or folder.parent.name or folder.name or "Nieznany wykonawca"
+            album_id = _id(f"{folder.as_posix()}\0{title}\0{artist}")
             album = found.setdefault(album_id, {
                 "id": album_id, "title": title, "cover": False, "tracks": [],
-                "artist": info["artist"] or folder.parent.name or folder.name or "Nieznany wykonawca"})
+                "artist": artist})
             track_id = _id(path.relative_to(self.root).as_posix())
             tracks[track_id] = path
             album["tracks"].append({"id": track_id, "title": info["title"], "video": info["video"]})

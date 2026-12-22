@@ -2,6 +2,8 @@ yt-dlp[default]
 secretstorage; sys_platform == "linux"  # cookies z Chrome/Brave/Chromium
 fastapi
 uvicorn
+pystray; sys_platform == "win32"
+pillow; sys_platform == "win32"
 # testy
 pytest
 httpx2

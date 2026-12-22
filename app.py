@@ -65,6 +65,7 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
     app = FastAPI(title="yt-audio", lifespan=lifespan,
                   dependencies=[Depends(password_check(password_file))],
                   docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.queue = queue
     # chroni przed DNS rebinding: obca strona nie dostanie się do API przez swoją domenę
     hosts = ["127.0.0.1", "localhost"]
     if lan_host := os.environ.get("YT_AUDIO_LAN_HOST"):  # adres tego komputera w sieci domowej

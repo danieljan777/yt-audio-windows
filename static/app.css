@@ -74,6 +74,9 @@ progress::-moz-progress-bar { background: var(--mustard); }
 #tracks label:hover { background: var(--panel); }
 #tracks .thumb { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 5px; background: var(--raised); }
 #tracks input { flex: none; }
+#tracks .listen { flex: none; width: 36px; height: 36px; padding: 0 0 0 3px; border-radius: 50%; font-size: 12px; }
+#tracks label.now { color: var(--mustard); }
+#tracks label.now .listen { border-color: var(--mustard); }
 
 .dock { position: fixed; left: calc(230px + 24px); right: 24px; bottom: 20px; z-index: 5; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 30%); align-items: center; gap: 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; color: var(--text); text-decoration: none; box-shadow: 0 16px 40px -16px #000d; }
 .dock-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

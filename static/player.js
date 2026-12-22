@@ -1,9 +1,36 @@
 // Odtwarzacz: kolejka całej kolekcji, pasek na dole, sterowanie z ekranu blokady.
 const audio = $("audio");
-let queue = [], position = -1, shuffled = false;
+let queue = [], source = [], position = -1, shuffled = false;
 
 const current = () => queue[position];
-const inOrder = () => albums.flatMap(album => album.tracks.map(track => ({...track, album})));
+
+const artistAndAlbum = album => album.title === "Singles" ? album.artist : album.artist + ", " + album.title;
+
+// pozycja kolejki z kolekcji
+const fromLibrary = (track, album) => ({
+  src: "/track/" + track.id, title: track.title, subtitle: artistAndAlbum(album),
+  artist: album.artist, album: album.title, albumId: album.id, video: track.video,
+  cover: album.cover ? "/cover/" + album.id : null, art: () => sleeve(album)});
+
+// utwór z playlisty: z dysku, jeśli już pobrany, inaczej prosto z YouTube
+function fromPlaylist(entry, name) {
+  for (const album of albums) {
+    const track = album.tracks.find(t => t.video === entry.id);
+    if (track) return fromLibrary(track, album);
+  }
+  return {
+    src: "/stream/" + entry.id, title: entry.title, subtitle: "Z playlisty " + name,
+    artist: "", album: name, video: entry.id, cover: entry.thumb, streamed: true,
+    art: () => {
+      const box = element("span", "", "sleeve");
+      const image = element("img", "", "art");
+      image.alt = "";
+      image.referrerPolicy = "no-referrer";
+      image.src = entry.thumb;
+      box.append(image);
+      return box;
+    }};
+}
 
 function mix(list) {
   for (let i = list.length - 1; i > 0; i--) {
@@ -13,35 +40,40 @@ function mix(list) {
   return list;
 }
 
-// kolejka zaczynająca się od wybranego utworu: po kolei z kolekcji albo losowo
-function arrange(trackId) {
-  const all = inOrder();
-  const start = Math.max(all.findIndex(track => track.id === trackId), 0);
-  queue = shuffled ? [all[start], ...mix(all.filter((_, i) => i !== start))] : all;
+// kolejka od wybranej pozycji: po kolei albo losowo
+function arrange(list, start) {
+  source = list;
+  queue = shuffled ? [list[start], ...mix(list.filter((_, i) => i !== start))] : list;
   position = shuffled ? 0 : start;
 }
 
-const artistAndAlbum = album => album.title === "Singles" ? album.artist : album.artist + ", " + album.title;
-
 function start() {
-  const track = current();
-  audio.src = "/track/" + track.id;
+  const item = current();
+  audio.src = item.src;
   audio.play().catch(() => {});  // błąd pliku zgłasza zdarzenie "error"
   $("player").hidden = false;
   document.body.classList.add("has-player");
-  $("now-title").textContent = track.title;
-  $("now-artist").textContent = artistAndAlbum(track.album);
-  $("now-art").replaceChildren(sleeve(track.album));
+  $("message").textContent = "";
+  $("now-title").textContent = item.title;
+  $("now-artist").textContent = item.streamed ? "Łączę z YouTube…" : item.subtitle;
+  $("now-art").replaceChildren(item.art());
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title, artist: track.album.artist, album: track.album.title,
-      artwork: track.album.cover ? [{src: "/cover/" + track.album.id}] : []});
+      title: item.title, artist: item.artist, album: item.album,
+      artwork: item.cover ? [{src: item.cover}] : []});
   }
   markPlaying();
 }
 
 function play(trackId) {
-  arrange(trackId);
+  const all = albums.flatMap(album => album.tracks.map(track => fromLibrary(track, album)));
+  arrange(all, Math.max(all.findIndex(item => item.src === "/track/" + trackId), 0));
+  if (current()) start();
+}
+
+function playPlaylist(entries, index, name) {
+  const playable = entries.filter(entry => entry.id);
+  arrange(playable.map(entry => fromPlaylist(entry, name)), Math.max(playable.indexOf(entries[index]), 0));
   if (current()) start();
 }
 
@@ -57,9 +89,12 @@ const toggle = () => audio.paused ? audio.play().catch(() => {}) : audio.pause()
 // płyta w kolekcji, która właśnie gra, wysuwa się i kręci
 function markPlaying() {
   for (const card of document.querySelectorAll(".card")) {
-    const now = current()?.album.id === card.dataset.album;
+    const now = current()?.albumId === card.dataset.album;
     card.classList.toggle("now", now);
     card.classList.toggle("spinning", now && !audio.paused);
+  }
+  for (const row of document.querySelectorAll("#tracks label")) {
+    row.classList.toggle("now", !!row.dataset.video && current()?.video === row.dataset.video);
   }
 }
 
@@ -84,7 +119,7 @@ $("next").addEventListener("click", () => step(1));
 $("shuffle").addEventListener("click", () => {
   shuffled = !shuffled;
   $("shuffle").setAttribute("aria-pressed", shuffled);
-  if (current()) arrange(current().id);  // bieżący utwór gra dalej
+  if (current()) arrange(source, source.indexOf(current()));  // bieżący utwór gra dalej
 });
 $("seek").addEventListener("input", () => {
   if (audio.duration) audio.currentTime = $("seek").value / 1000 * audio.duration;
@@ -96,7 +131,11 @@ audio.addEventListener("pause", showState);
 audio.addEventListener("timeupdate", showTime);
 audio.addEventListener("durationchange", showTime);
 audio.addEventListener("ended", () => step(1));
-audio.addEventListener("error", () => $("message").textContent = "Nie można odtworzyć tego pliku w tej przeglądarce.");
+audio.addEventListener("playing", () => { if (current()) $("now-artist").textContent = current().subtitle; });
+audio.addEventListener("error", () => {
+  $("message").textContent = "Nie można odtworzyć: " + (current()?.title || "");
+  if (current()) $("now-artist").textContent = current().subtitle;
+});
 
 if ("mediaSession" in navigator) {
   const actions = {play: toggle, pause: toggle, previoustrack: () => step(-1), nexttrack: () => step(1),

@@ -115,7 +115,7 @@ def test_library_and_cover_api(client, add):
         assert c.get("/cover/..%2F..%2Fetc%2Fpasswd").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/", "/app.css", "/app.js", "/player.js", "/font.ttf", "/library", "/cover/x", "/track/x"])
+@pytest.mark.parametrize("path", ["/", "/app.css", "/app.js", "/player.js", "/font.ttf", "/library", "/cover/x", "/track/x", "/stream/x"])
 def test_new_routes_need_login_from_network(client, path):
     with client(source="192.168.20.50") as c:
         assert c.get(path).status_code == 403
@@ -153,3 +153,15 @@ def test_collection_follows_folder_from_settings(client, add, tmp_path):
         assert len(c.get("/library").json()) == 1
         assert c.put("/settings", json={"library": str(tmp_path / "pusty")}).status_code == 200
         assert c.get("/library").json() == []
+
+
+@pytest.mark.parametrize("tags, video", [
+    ({"purl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, "dQw4w9WgXcQ"),
+    ({"comment": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, "dQw4w9WgXcQ"),
+    ({"comment": "świetny numer"}, None),
+    ({}, None),
+])
+def test_downloaded_track_knows_its_video(tmp_path, add, tags, video):
+    add("A/B/x.opus", **tags)
+    [album] = Library(tmp_path / "music").albums()
+    assert album["tracks"][0]["video"] == video

@@ -204,7 +204,7 @@ $("playlist-form").addEventListener("submit", async event => {
     const data = await api("/playlist?url=" + encodeURIComponent($("playlist-url").value.trim()));
     playlist = data.title;
     $("playlist-title").textContent = data.title + " (" + data.entries.length + ")";
-    $("tracks").replaceChildren(...data.entries.map(entry => {
+    $("tracks").replaceChildren(...data.entries.map((entry, index) => {
       const label = element("label");
       const box = element("input");
       box.type = "checkbox";
@@ -214,12 +214,19 @@ $("playlist-form").addEventListener("submit", async event => {
       art.loading = "lazy";
       art.referrerPolicy = "no-referrer";  // YouTube nie dowie się, skąd pochodzi zapytanie
       if (entry.thumb) art.src = entry.thumb;
-      label.append(box, art, element("span", entry.title));
+      const listen = element("button", "▶", "listen");
+      listen.type = "button";  // przycisk wewnątrz label nie przełącza zaznaczenia
+      listen.setAttribute("aria-label", "Odtwórz: " + entry.title);
+      listen.disabled = !entry.id;
+      listen.addEventListener("click", () => playPlaylist(data.entries, index, data.title));
+      label.dataset.video = entry.id || "";
+      label.append(box, art, listen, element("span", entry.title));
       return label;
     }));
     $("all").checked = false;
     $("playlist").hidden = false;
     $("playlist-message").textContent = "";
+    markPlaying();
   } catch (error) {
     $("playlist-message").textContent = error.message;
   }

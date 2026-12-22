@@ -97,12 +97,17 @@ def thumbnail(video_id) -> str | None:
     return None
 
 
+def playlist_entry(e: dict) -> dict:
+    thumb = thumbnail(e.get("id"))
+    return {"url": e["url"], "title": e.get("title") or e["url"], "thumb": thumb,
+            "id": e["id"] if thumb else None}
+
+
 def playlist_summary(info: dict) -> dict:
     if info.get("_type") != "playlist":
         raise ValueError("to nie jest link do playlisty")
     return {"title": info.get("title") or "Playlista",
-            "entries": [{"url": e["url"], "title": e.get("title") or e["url"],
-                         "thumb": thumbnail(e.get("id"))}
+            "entries": [playlist_entry(e)
                         for e in info.get("entries") or []
                         if e.get("title") not in ("[Private video]", "[Deleted video]")]}
 

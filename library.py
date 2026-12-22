@@ -1,6 +1,7 @@
 """Czyta kolekcję z folderu muzyki: albumy, utwory i okładki. Niczego nie zmienia."""
 import base64
 import hashlib
+import re
 from pathlib import Path
 
 import mutagen
@@ -45,13 +46,17 @@ def _picture(audio) -> tuple[bytes, str] | None:
 
 
 def _read(path: Path) -> dict:
-    info = {"title": path.stem, "artist": None, "album": None, "cover": False}
+    info = {"title": path.stem, "artist": None, "album": None, "cover": False, "video": None}
     try:
         audio = mutagen.File(path)
         tags = (audio.tags if audio is not None else None) or {}
         info["title"] = _tag(tags, "title", "\xa9nam", "TIT2") or path.stem
         info["artist"] = _tag(tags, "artist", "\xa9ART", "TPE1")
         info["album"] = _tag(tags, "album", "\xa9alb", "TALB")
+        # yt-dlp zapisuje adres filmu; po nim playlista pozna, że utwór jest już na dysku
+        source = _tag(tags, "purl", "comment", "\xa9cmt", "TXXX:purl") or ""
+        if match := re.search(r"youtube\.com/watch\?v=([\w-]{11})", source):
+            info["video"] = match[1]
         picture = _picture(audio) if audio is not None else None
         info["cover"] = bool(picture and picture[1] in IMAGES)
     except Exception:  # uszkodzony albo niedokończony plik: zostaje nazwa
@@ -90,7 +95,7 @@ class Library:
                 "artist": info["artist"] or folder.parent.name or folder.name or "Nieznany wykonawca"})
             track_id = _id(path.relative_to(self.root).as_posix())
             tracks[track_id] = path
-            album["tracks"].append({"id": track_id, "title": info["title"]})
+            album["tracks"].append({"id": track_id, "title": info["title"], "video": info["video"]})
             if info["cover"] and album_id not in covers:
                 covers[album_id], album["cover"] = path, True
         self._read_files, self._covers, self._tracks = seen, covers, tracks

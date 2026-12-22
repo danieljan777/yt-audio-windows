@@ -4,6 +4,3 @@ fastapi
 uvicorn
 pystray; sys_platform == "win32"
 pillow; sys_platform == "win32"
-# testy
-pytest
-httpx2

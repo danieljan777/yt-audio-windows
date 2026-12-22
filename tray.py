@@ -16,6 +16,7 @@ import config
 import updater
 
 PORT = 8765
+MUTEX = "yt-audio-running"  # po tym instalator poznaje, że aplikacja działa
 LOG = config.data_dir() / "app.log"
 
 
@@ -98,6 +99,12 @@ def open_folder(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])
 
 
+def hold_mutex() -> None:
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX)  # zwalnia się z końcem procesu
+
+
 def draw_icon():
     from PIL import Image, ImageDraw
     image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -131,6 +138,7 @@ def main() -> None:
             show_error(f"Port {PORT} zajmuje inny program. Zamknij go i spróbuj ponownie.")
         return
 
+    hold_mutex()
     redirect_output(LOG)  # dopiero tutaj, żeby druga kopia nie skasowała logu pierwszej
     try:
         updater.update_if_due()

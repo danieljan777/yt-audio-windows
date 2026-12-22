@@ -13,9 +13,11 @@ from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel
+from yt_dlp.version import __version__ as yt_dlp_version
 
 import config
 import downloader
+import updater
 from jobs import DB, JobQueue, check as check_url
 
 PAGE = Path(__file__).resolve().parent / "static" / "index.html"
@@ -53,7 +55,8 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
                list_playlist=downloader.list_playlist,
                list_mine=downloader.list_my_playlists,
                settings: Path = config.SETTINGS,
-               login_status=downloader.login_status) -> FastAPI:
+               login_status=downloader.login_status,
+               request_update=updater.request_update) -> FastAPI:
     queue = JobQueue(download, db)
 
     @asynccontextmanager
@@ -125,6 +128,14 @@ def create_app(download=downloader.download, db: Path = DB, stream_seconds: floa
             return login_status()
         except Exception as exc:
             raise HTTPException(502, str(exc))
+
+    @app.get("/version")
+    def version():
+        return {"yt_dlp": yt_dlp_version}
+
+    @app.post("/update", status_code=204)
+    def update():
+        request_update()  # sama aktualizacja dopiero przy starcie, zanim yt-dlp się załaduje
 
     @app.get("/events", response_class=EventSourceResponse)
     async def events():

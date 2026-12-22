@@ -115,3 +115,17 @@ def test_download_uses_chosen_library(tmp_path, monkeypatch):
     with pytest.raises(Stop):
         downloader.download(["x"], archive=tmp_path / "a.txt")
     assert used == [tmp_path / "wybrany"]
+
+
+def test_version_api(client):
+    from yt_dlp.version import __version__
+    assert client.get("/version").json() == {"yt_dlp": __version__}
+
+
+def test_update_can_be_requested_from_page(tmp_path):
+    requested = []
+    app = create_app(lambda urls, progress: 0, tmp_path / "jobs.db", password_file=tmp_path / "none",
+                     request_update=lambda: requested.append(1))
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
+        assert c.post("/update").status_code == 204
+    assert requested == [1]

@@ -31,6 +31,9 @@
     <button>Zapisz</button> <span id="settings-message" role="status"></span>
   </form>
   <p><button id="check-login" type="button">Sprawdź logowanie ponownie</button></p>
+  <p>yt-dlp: <span id="version">…</span> (aktualizuje się raz w tygodniu)
+    <button id="update" type="button">Aktualizuj przy następnym uruchomieniu</button>
+    <span id="update-message" role="status"></span></p>
 </details>
 <form id="form">
   <textarea id="urls" rows="4" placeholder="Linki do YouTube, po jednym w linii" required></textarea>
@@ -200,6 +203,16 @@ $("settings-form").addEventListener("submit", event => {
   settings({method: "PUT", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({library: $("library").value})});
 });
+$("update").addEventListener("click", async () => {
+  try {
+    const res = await fetch("/update", {method: "POST"});
+    $("update-message").textContent = res.ok
+      ? "zakończ aplikację z menu ikony i uruchom ponownie" : "błąd " + res.status;
+  } catch {
+    $("update-message").textContent = "brak połączenia z serwerem";
+  }
+});
+fetch("/version").then(res => res.json()).then(data => $("version").textContent = data.yt_dlp);
 checkLogin();
 settings();
 

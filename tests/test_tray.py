@@ -1,5 +1,6 @@
 import socket
 import sys
+import threading
 import time
 
 import pytest
@@ -68,3 +69,14 @@ def test_output_goes_to_log_without_console(tmp_path, monkeypatch):
     print("zażółć")
     sys.stderr.write("błąd\n")
     assert (tmp_path / "logs" / "app.log").read_text(encoding="utf-8") == "zażółć\nbłąd\n"
+
+
+def test_program_with_other_protocol_is_not_our_app():
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        def answer():
+            connection, _ = other.accept()
+            with connection:
+                connection.recv(1000)
+                connection.sendall(b"220 smtp gotowy\r\n")
+        threading.Thread(target=answer, daemon=True).start()
+        assert not tray.is_running(port(other), wait=30)

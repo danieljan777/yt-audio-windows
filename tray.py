@@ -1,4 +1,5 @@
 """Uruchamia aplikację bez okna konsoli, z ikoną w zasobniku. Opcja --hidden nie otwiera strony."""
+import http.client
 import os
 import socket
 import subprocess
@@ -12,6 +13,7 @@ import webbrowser
 from pathlib import Path
 
 import config
+import updater
 
 PORT = 8765
 LOG = config.data_dir() / "app.log"
@@ -43,6 +45,8 @@ def is_running(port: int, wait: float = 10) -> bool:
                 return b"<title>yt-audio</title>" in page.read()
         except urllib.error.HTTPError as error:
             return error.code == 401  # włączone hasło
+        except http.client.HTTPException:  # inny protokół
+            return False
         except (OSError, ValueError):
             if time.monotonic() >= deadline:
                 return False
@@ -121,7 +125,7 @@ def main() -> None:
 
     sock = claim_port(PORT)
     if sock is None:
-        if is_running(PORT):
+        if is_running(PORT, wait=150):  # pierwsza kopia może właśnie aktualizować yt-dlp
             open_page()
         else:
             show_error(f"Port {PORT} zajmuje inny program. Zamknij go i spróbuj ponownie.")
@@ -129,7 +133,8 @@ def main() -> None:
 
     redirect_output(LOG)  # dopiero tutaj, żeby druga kopia nie skasowała logu pierwszej
     try:
-        from app import app
+        updater.update_if_due()
+        from app import app  # dopiero po aktualizacji, bo ładuje yt-dlp
         server = Background(app, sock)
         server.start()
         if "--hidden" not in sys.argv:

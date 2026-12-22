@@ -13,6 +13,7 @@
   <a href="#kolekcja">Kolekcja</a>
   <a href="#pobieranie">Pobieranie <span id="badge" class="badge" hidden></span></a>
   <a href="#playlisty">Playlisty</a>
+  <a href="#radio">Radio</a>
   <a href="#ustawienia">Ustawienia</a>
 </nav>
 
@@ -83,6 +84,18 @@
       <p id="update-message" class="note" role="status"></p>
     </div>
   </section>
+
+  <section id="radio" hidden>
+    <header><div><h1>Radio</h1><p class="muted">Podobne utwory dobiera YouTube. Radio od jednego utworu włączysz przyciskiem przy nim albo na pasku odtwarzacza.</p></div></header>
+    <div class="bar">
+      <button type="button" class="primary" data-radio="mix">Mój miks</button>
+      <button type="button" data-radio="liked">Z polubionych</button>
+      <button type="button" data-radio="library">Z mojej płytoteki</button>
+    </div>
+    <p id="radio-message" class="note" role="alert"></p>
+    <h2 id="radio-title"></h2>
+    <ul id="radio-tracks" class="rows"></ul>
+  </section>
 </main>
 
 <a id="dock" class="dock" href="#pobieranie" hidden>
@@ -99,6 +112,7 @@
     <button id="prev" type="button" aria-label="Poprzedni"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
     <button id="play" type="button" class="primary" aria-label="Odtwórz"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5l11 7-11 7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
     <button id="next" type="button" aria-label="Następny"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l10 7-10 7z"/></svg></button>
+    <button id="radio-now" type="button" aria-label="Radio od tego utworu" title="Radio od tego utworu"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
   </div>
   <div class="timeline">
     <span id="elapsed">0:00</span>
@@ -121,5 +135,6 @@
 
 <script src="/app.js"></script>
 <script src="/player.js"></script>
+<script src="/radio.js"></script>
 </body>
 </html>

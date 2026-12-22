@@ -30,7 +30,7 @@ const postJobs = body => api("/jobs", {method: "POST",
   headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 
 // widoki
-const VIEWS = ["kolekcja", "pobieranie", "playlisty", "ustawienia"];
+const VIEWS = ["kolekcja", "pobieranie", "playlisty", "radio", "ustawienia"];
 function show() {
   const current = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS[0];
   for (const view of VIEWS) $(view).hidden = view !== current;
@@ -80,9 +80,18 @@ function openAlbum(album) {
     button.addEventListener("click", () => { $("album").close(); play(track.id); });
     const li = element("li");
     li.append(button);
+    if (track.video) li.append(radioButton(track.video, track.title, () => $("album").close()));
     return li;
   }));
   $("album").showModal();
+}
+
+function radioButton(video, title, before) {
+  const button = element("button", "Radio", "tracklist");
+  button.type = "button";
+  button.setAttribute("aria-label", "Radio od utworu: " + title);
+  button.addEventListener("click", () => { before?.(); startRadio({seed: video}); });
+  return button;
 }
 
 function renderAlbums() {
@@ -102,6 +111,8 @@ function renderAlbums() {
       list.type = "button";
       list.addEventListener("click", () => openAlbum(album));
       li.append(list);
+    } else if (album.tracks[0].video) {
+      li.append(radioButton(album.tracks[0].video, album.tracks[0].title));
     }
     return li;
   }));
@@ -221,6 +232,7 @@ $("playlist-form").addEventListener("submit", async event => {
       listen.addEventListener("click", () => playPlaylist(data.entries, index, data.title));
       label.dataset.video = entry.id || "";
       label.append(box, art, listen, element("span", entry.title));
+      if (entry.id) label.append(radioButton(entry.id, entry.title));
       return label;
     }));
     $("all").checked = false;

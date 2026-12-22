@@ -93,7 +93,8 @@ function markPlaying() {
     card.classList.toggle("now", now);
     card.classList.toggle("spinning", now && !audio.paused);
   }
-  for (const row of document.querySelectorAll("#tracks label")) {
+  $("radio-now").disabled = !current()?.video;
+  for (const row of document.querySelectorAll("#tracks label, #radio-tracks li")) {
     row.classList.toggle("now", !!row.dataset.video && current()?.video === row.dataset.video);
   }
 }

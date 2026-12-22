@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 RELEASED = "2026-12-22"
 
 

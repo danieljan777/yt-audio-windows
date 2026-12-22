@@ -70,13 +70,19 @@ progress::-moz-progress-bar { background: var(--mustard); }
 .bar input, .bar select { flex: 1; min-width: 0; }
 .selection { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; position: sticky; top: 0; background: var(--ink); padding: 12px 0; }
 .selection h2 { flex: 1; }
-#tracks label { display: flex; gap: 14px; align-items: center; cursor: pointer; }
-#tracks label:hover { background: var(--panel); }
-#tracks .thumb { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 5px; background: var(--raised); }
+#tracks label, #radio-tracks li { display: flex; gap: 14px; align-items: center; }
+#tracks label { cursor: pointer; }
+#tracks label:hover, #radio-tracks li:hover { background: var(--panel); }
+.thumb { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 5px; background: var(--raised); }
 #tracks input { flex: none; }
-#tracks .listen { flex: none; width: 36px; height: 36px; padding: 0 0 0 3px; border-radius: 50%; font-size: 12px; }
-#tracks label.now { color: var(--mustard); }
-#tracks label.now .listen { border-color: var(--mustard); }
+.listen { flex: none; width: 36px; height: 36px; padding: 0 0 0 3px; border-radius: 50%; font-size: 12px; }
+#tracks label.now, #radio-tracks li.now { color: var(--mustard); }
+.now .listen { border-color: var(--mustard); }
+#tracks span, #radio-tracks span { flex: 1; min-width: 0; }
+#tracks .tracklist, #radio-tracks .get { flex: none; margin: 0; font-size: 13px; padding: 5px 12px; }
+#radio-title { margin-top: 8px; }
+#album-tracks .track { width: auto; max-width: calc(100% - 90px); margin-right: 8px; vertical-align: middle; }
+button:disabled { opacity: .45; cursor: default; }
 
 .dock { position: fixed; left: calc(230px + 24px); right: 24px; bottom: 20px; z-index: 5; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 30%); align-items: center; gap: 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; color: var(--text); text-decoration: none; box-shadow: 0 16px 40px -16px #000d; }
 .dock-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -52,6 +52,10 @@ class Streamer:
             cached = self._found[video_id] = (time.monotonic(), self._resolve(video_id))
         return cached[1]
 
+    def prepare(self, video_id: str) -> None:
+        """Szuka adresu zawczasu, żeby następny utwór ruszył od razu."""
+        self._address(video_id)
+
     def chunk(self, video_id: str, header: str | None) -> tuple[bytes, int, int, str]:
         """(dane, początek, rozmiar całości, typ). Wygasły adres szukany drugi raz."""
         start, end = wanted(header)

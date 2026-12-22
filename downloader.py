@@ -182,11 +182,11 @@ def radio(source: str | None, seed: str | None, own: list[str], fetch=flat_info)
     """Lista podobnych utworów: od utworu seed albo z profilu (source: mix, liked, library)."""
     logged_in = bool(config.browser())
 
-    def liked() -> str:
+    def liked() -> list[str]:
         entries = radio_entries(fetch("https://www.youtube.com/playlist?list=LL", limit=200))
         if not entries:
             raise ValueError("nie masz jeszcze polubionych utworów")
-        return random.choice(entries)["id"]
+        return [e["id"] for e in entries]
 
     def similar(video_id: str, mix: str) -> list[dict]:
         return radio_entries(fetch(f"https://www.youtube.com/watch?v={video_id}&list={mix}", limit=50))
@@ -197,17 +197,24 @@ def radio(source: str | None, seed: str | None, own: list[str], fetch=flat_info)
         if not thumbnail(seed):
             raise ValueError("to nie jest film z YouTube")
         return {"title": "Radio od utworu", "entries": similar(seed, f"RD{seed}")}
+    def from_any(starts: list[str], title: str, mix=None) -> dict:
+        """Film na start bywa już niedostępny: próbuje kolejnych, najwyżej pięciu."""
+        picked = random.sample(starts, min(len(starts), 5))
+        for start in picked:
+            try:
+                return {"title": title, "entries": similar(start, mix or f"RD{start}")}
+            except Exception:
+                if start == picked[-1]:
+                    raise
+
     if source == "mix":  # RDMM to miks całego konta, film tylko otwiera listę
-        start = random.choice(own) if own else liked()
-        return {"title": "Mój miks", "entries": similar(start, "RDMM")}
+        return from_any(own or liked(), "Mój miks", "RDMM")
     if source == "liked":
-        start = liked()
-        return {"title": "Radio z polubionych", "entries": similar(start, f"RD{start}")}
+        return from_any(liked(), "Radio z polubionych")
     if source == "library":
         if not own:
             raise ValueError("płytoteka jest pusta: najpierw coś pobierz")
-        start = random.choice(own)
-        return {"title": "Radio z płytoteki", "entries": similar(start, f"RD{start}")}
+        return from_any(own, "Radio z płytoteki")
     raise ValueError("nie ma takiego radia")
 
 

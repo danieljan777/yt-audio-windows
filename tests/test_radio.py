@@ -99,3 +99,32 @@ def test_radio_api_and_preparing_next_track(tmp_path):
         assert c.post("/prepare/zle").status_code == 404
         assert c.get("/radio.js").status_code == 200
     assert asked[0] == (None, SEED, []) and resolved == [SEED]
+
+
+class Broken(YouTube):
+    """Pierwsze `broken` filmów startowych jest niedostępnych, którekolwiek zostaną wylosowane."""
+
+    def __init__(self, broken):
+        super().__init__()
+        self.broken, self.starts = broken, 0
+
+    def __call__(self, url, limit=50):
+        if not url.endswith("list=LL"):
+            self.starts += 1
+            if self.starts <= self.broken:
+                raise OSError("Video unavailable")
+        result = super().__call__(url, limit)
+        if url.endswith("list=LL"):
+            result = {"_type": "playlist", "entries": [entry(SEED), entry(OTHER), entry(LIKED)]}
+        return result
+
+
+@pytest.mark.parametrize("source", ["mix", "library", "liked"])
+def test_unavailable_start_video_does_not_stop_the_radio(source):
+    youtube = Broken(2)
+    assert downloader.radio(source, None, [SEED, OTHER, LIKED], youtube)["entries"]
+
+
+def test_radio_reports_the_error_when_no_start_works():
+    with pytest.raises(OSError):
+        downloader.radio("library", None, [SEED, OTHER], Broken(9))
